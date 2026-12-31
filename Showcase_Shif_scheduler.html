@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Showcase Shift Scheduler</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome for clean UI icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Clean custom scrollbars for schedule matrix */
+    .matrix-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .matrix-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 999px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    .matrix-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Landscape Print / PDF Export Styling */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 0.35in;
+      }
+      body {
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 0.5rem !important;
+      }
+      table {
+        font-size: 10px !important;
+      }
+      th, td {
+        padding: 4px !important;
+      }
+      .sticky {
+        position: static !important;
+      }
+    }
+    .print-only {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION (Replaces alert/confirm) -->
+  <div id="toast" class="fixed bottom-4 right-4 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-sm font-semibold transition-all duration-200 bg-slate-900 text-white">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMsg">Saved</span>
+  </div>
+
+  <!-- HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-col gap-3">
+      <!-- Top Row: Brand + Store Hours + Action Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-200 shrink-0">
+            <i class="fa-solid fa-calendar-week text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight tracking-tight">Showcase Shift Scheduler</h1>
+            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-semibold border border-slate-200">
+                <i class="fa-regular fa-clock text-indigo-500"></i>
+                Mon–Sat: 9:45 AM–10:15 PM | Sun: 9:45 AM–7:15 PM
+              </span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 text-[10px] sm:text-[11px] font-semibold border border-cyan-200">
+                <i class="fa-solid fa-mug-hot text-cyan-600"></i>
+                &gt;5.5h = 30m break
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnAutoGenerate" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-indigo-200 transition cursor-pointer">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>Auto-Generate</span>
+          </button>
+          <button id="btnExportSheets" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-200 transition cursor-pointer">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>Export Sheets</span>
+          </button>
+          <button id="btnCopySummary" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <i class="fa-regular fa-copy"></i>
+            <span>Copy Summary</span>
+          </button>
+          <button id="btnPrint" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <i class="fa-solid fa-print"></i>
+            <span>Print / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Strip + Tabs Row -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
+          <button data-tab="grid" type="button"
+            class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-indigo-700 shadow-sm">
+            <i class="fa-solid fa-table-cells mr-1.5"></i>Schedule Grid
+          </button>
+          <button data-tab="team" type="button"
+            class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-users mr-1.5"></i>Team Setup
+          </button>
+          <button data-tab="settings" type="button"
+            class="tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-sliders mr-1.5"></i>Settings &amp; Rules
+          </button>
+        </nav>
+
+        <!-- Hours KPI Strip -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <label for="targetHoursInput" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Target Reg Hrs</label>
+            <input id="targetHoursInput" type="number" step="0.5" min="0" value="217.5"
+              class="w-20 px-2 py-0.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-bold text-sm text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Scheduled Hrs</span>
+            <span id="scheduledHoursDisplay" class="text-sm font-extrabold text-slate-900">0.00</span>
+          </div>
+
+          <div id="varianceBadge" class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-emerald-50 border-emerald-200 text-emerald-700">
+            <span class="uppercase text-[10px] opacity-80">Variance:</span>
+            <span id="varianceDisplay">0.00</span>
+          </div>
+
+          <div id="readinessBadge" class="flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-emerald-50 border-emerald-200 text-emerald-700">
+            <i id="readinessIcon" class="fa-solid fa-circle-check"></i>
+            <span id="readinessText">Ready to Submit</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- PRINT-ONLY HEADER -->
+  <div class="print-only px-4 pt-2 pb-3 border-b border-slate-300 mb-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="text-lg font-extrabold text-slate-900">Showcase Weekly Staff Schedule</h2>
+        <p class="text-xs text-slate-600">Store Hours: Mon–Sat 9:45 AM–10:15 PM | Sun 9:45 AM–7:15 PM • Break Rule: &gt;5.5h deducts 30m unpaid break</p>
+      </div>
+      <div class="text-right text-xs text-slate-700">
+        <div><strong>Target:</strong> <span id="printTarget">217.50</span> hrs | <strong>Scheduled:</strong> <span id="printScheduled">0.00</span> hrs | <strong>Variance:</strong> <span id="printVariance">0.00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+
+    <!-- ================= TAB 1: SCHEDULE GRID ================= -->
+    <section id="tab-grid" class="space-y-4">
+      <!-- Compliance Alerts Banner -->
+      <div id="alertsBanner" class="rounded-2xl border p-3.5 transition-all no-print"></div>
+
+      <!-- Weekly Matrix Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 no-print">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Weekly Schedule Matrix</h2>
+            <span class="text-xs text-slate-500 hidden sm:inline">• Click any cell to manually edit shift, RO, NA, or Off</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnClearSchedule" type="button"
+              class="text-xs font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition cursor-pointer">
+              <i class="fa-regular fa-trash-can mr-1"></i>Clear Shifts
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto matrix-scroll">
+          <table class="w-full border-collapse text-left min-w-[960px]">
+            <thead id="scheduleHead"></thead>
+            <tbody id="scheduleBody" class="divide-y divide-slate-200"></tbody>
+            <tfoot id="scheduleFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- Quick Legend -->
+      <div class="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600 px-1 no-print">
+        <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[9px] font-bold"><i class="fa-solid fa-lock text-[7px] mr-0.5"></i>MUST</span> Mandatory Fixed Shift</span>
+        <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold"><i class="fa-solid fa-key text-[8px]"></i> Key</span> Keyholder (Open)</span>
+        <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold"><i class="fa-solid fa-cash-register text-[8px]"></i> Cash</span> Cashier (Close)</span>
+        <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[9px] font-bold">30m break</span> Unpaid Break (&gt;5.5h)</span>
+        <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 text-[9px] font-bold">RO</span> Requested Off</span>
+        <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-bold">NA</span> Not Available</span>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: TEAM SETUP ================= -->
+    <section id="tab-team" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Add/Edit Employee Form -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 id="empFormTitle" class="text-base font-bold text-slate-900">Add Team Member</h2>
+            <button id="btnCancelEdit" type="button" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+              Cancel Edit
+            </button>
+          </div>
+
+          <form id="empForm" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label for="empName" class="block text-xs font-bold text-slate-700 mb-1">Name / Initial *</label>
+                <input id="empName" type="text" required placeholder="e.g., Luci"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="empCode" class="block text-xs font-bold text-slate-700 mb-1">Employee ID</label>
+                <input id="empCode" type="text" placeholder="e.g., EMP-101"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="empRole" class="block text-xs font-bold text-slate-700 mb-1">Role Type</label>
+                <select id="empRole"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="Hourly">Hourly</option>
+                  <option value="Salary">Salary</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="empMinHrs" class="block text-xs font-bold text-slate-700 mb-1">Min Weekly Hrs</label>
+                <input id="empMinHrs" type="number" step="0.5" min="0" max="60" value="0"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="empMaxHrs" class="block text-xs font-bold text-slate-700 mb-1">Max Weekly Hrs</label>
+                <input id="empMaxHrs" type="number" step="0.5" min="0" max="60" value="40"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition">
+                <input id="empKeyholder" type="checkbox" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <div class="text-xs font-bold text-slate-800"><i class="fa-solid fa-key text-amber-500 mr-1"></i>Keyholder</div>
+                  <div class="text-[11px] text-slate-500">Required to open store</div>
+                </div>
+              </label>
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition">
+                <input id="empCashier" type="checkbox" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+                <div>
+                  <div class="text-xs font-bold text-slate-800"><i class="fa-solid fa-cash-register text-emerald-600 mr-1"></i>Cashier Close</div>
+                  <div class="text-[11px] text-slate-500">Can open/close register</div>
+                </div>
+              </label>
+            </div>
+
+            <!-- MUST SHIFTS (Fixed / Mandatory) -->
+            <div class="p-3.5 rounded-2xl border border-purple-200 bg-purple-50/50 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-purple-950 flex items-center gap-1.5">
+                    <i class="fa-solid fa-lock text-purple-600"></i>
+                    Must Shifts (Fixed)
+                  </div>
+                  <p class="text-[11px] text-purple-700">Mandatory shifts locked in first during Auto-Generate.</p>
+                </div>
+                <button id="btnAddMustShift" type="button"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition cursor-pointer">
+                  <i class="fa-solid fa-plus"></i>
+                  <span>Add Must Shift</span>
+                </button>
+              </div>
+              <div id="mustShiftsList" class="space-y-2"></div>
+            </div>
+
+            <!-- Per-day Availability / Restrictions -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-slate-700">Daily Availability / Restrictions</div>
+              <div id="empAvailInputs" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+            </div>
+
+            <button id="btnSaveEmp" type="submit"
+              class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+              <i class="fa-solid fa-plus"></i>
+              <span>Add Member</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Team Roster List -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Team Roster</h2>
+              <p class="text-xs text-slate-500">All members, qualifications, min/max ranges, and Must Shifts.</p>
+            </div>
+            <button id="btnLoadSample" type="button"
+              class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200 transition cursor-pointer">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Reset Demo Data
+            </button>
+          </div>
+          <div id="teamList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: SETTINGS & RULES ================= -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Fixed Rules Summary -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+          <h2 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Store Rules &amp; Labor Compliance</h2>
+
+          <div class="space-y-3">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <i class="fa-regular fa-clock"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-900">Default Store Hours</div>
+                <div class="text-xs text-slate-600 mt-0.5">Mon–Sat: <strong>9:45 AM – 10:15 PM</strong></div>
+                <div class="text-xs text-slate-600">Sunday: <strong>9:45 AM – 7:15 PM</strong></div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-cyan-50 border border-cyan-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-cyan-100 text-cyan-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-mug-hot"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-cyan-950">Unpaid Break Rule</div>
+                <div class="text-xs text-cyan-800 mt-0.5">Any shift strictly longer than <strong>5.5 hours</strong> automatically deducts a <strong>30-minute unpaid break</strong> from Scheduled/Paid hours.</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-key"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-amber-950">Opening &amp; Closing Roles</div>
+                <div class="text-xs text-amber-800 mt-0.5"><strong>Opening:</strong> Requires at least 1 <strong>Keyholder</strong>.<br /><strong>Closing:</strong> Requires at least 1 <strong>Cashier Close</strong> (Keyholder not required to close).</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-purple-50 border border-purple-200 flex items-start gap-3">
+              <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-list-ol"></i>
+              </div>
+              <div>
+                <div class="text-xs font-bold text-purple-950">Auto-Generate Priority Order</div>
+                <ol class="text-xs text-purple-800 mt-1 list-decimal list-inside space-y-0.5">
+                  <li>Lock in mandatory <strong>Must Shifts</strong></li>
+                  <li>Opening Keyholder &amp; Closing Cashier + Min counts</li>
+                  <li>Optional <strong>Peak Hours Min Staff</strong></li>
+                  <li><strong>Salary</strong> staff toward target/max hours</li>
+                  <li>Staff below their <strong>Min Weekly Hours</strong></li>
+                  <li>Extra hours prioritized on <strong>Busy / Event</strong> &amp; <strong>Holiday</strong> days</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-Day Settings Table -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Daily Settings, Hours &amp; Minimum Staffing (Mon–Sun)</h2>
+              <p class="text-xs text-slate-500">Configure Day Type tags, special Open/Close overrides, Min Open/Close counts, and optional Peak Hours coverage (0 = disabled).</p>
+            </div>
+            <button id="btnResetStoreHours" type="button"
+              class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200 transition cursor-pointer">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Reset Store Hours
+            </button>
+          </div>
+
+          <div class="overflow-x-auto matrix-scroll">
+            <table class="w-full text-left border-collapse min-w-[680px]">
+              <thead>
+                <tr class="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                  <th class="py-2.5 px-2">Day</th>
+                  <th class="py-2.5 px-2">Day Type</th>
+                  <th class="py-2.5 px-2">Hours Override (Open–Close)</th>
+                  <th class="py-2.5 px-2 text-center">Min Open</th>
+                  <th class="py-2.5 px-2 text-center">Min Close</th>
+                  <th class="py-2.5 px-2">Peak Window (Optional)</th>
+                  <th class="py-2.5 px-2 text-center">Min Peak</th>
+                </tr>
+              </thead>
+              <tbody id="dailyStaffingBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CELL EDIT MODAL -->
+  <div id="cellModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="modalTitle" class="text-sm font-extrabold text-slate-900">Edit Shift</h3>
+          <p id="modalSubtitle" class="text-[11px] text-slate-500">Mon • Store 9:45 AM – 10:15 PM</p>
+        </div>
+        <button id="btnCloseModal" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Status</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button data-status="SHIFT" type="button" class="status-btn py-2 rounded-xl border text-xs font-bold cursor-pointer">Shift</button>
+            <button data-status="OFF" type="button" class="status-btn py-2 rounded-xl border text-xs font-bold cursor-pointer">Off</button>
+            <button data-status="RO" type="button" class="status-btn py-2 rounded-xl border text-xs font-bold cursor-pointer">RO</button>
+            <button data-status="NA" type="button" class="status-btn py-2 rounded-xl border text-xs font-bold cursor-pointer">NA</button>
+          </div>
+        </div>
+
+        <div id="modalTimeFields" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="modalStart" class="block text-xs font-bold text-slate-700 mb-1">Start Time</label>
+              <input id="modalStart" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="modalEnd" class="block text-xs font-bold text-slate-700 mb-1">End Time</label>
+              <input id="modalEnd" type="time" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div id="modalCalcPreview" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+            <span class="text-slate-600">Net Paid Hours:</span>
+            <span class="font-extrabold text-slate-900">—</span>
+          </div>
+        </div>
+
+        <div>
+          <label for="modalNote" class="block text-xs font-bold text-slate-700 mb-1">Note (optional)</label>
+          <input id="modalNote" type="text" placeholder="e.g., exam 12-2, after 12pm"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btnCancelModal" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            Cancel
+          </button>
+          <button id="btnSaveModal" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-bold text-white cursor-pointer">
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT FOR GOOGLE SHEETS MODAL -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-solid fa-table"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Export for Google Sheets (Payroll Ready)</h3>
+            <p class="text-[11px] text-slate-600">Copy TSV and press <kbd class="px-1 py-0.5 bg-white border border-slate-300 rounded text-[10px] font-bold">Ctrl+V</kbd> / <kbd class="px-1 py-0.5 bg-white border border-slate-300 rounded text-[10px] font-bold">Cmd+V</kbd> directly inside Google Sheets.</p>
+          </div>
+        </div>
+        <button id="btnCloseExportModal" type="button" class="w-8 h-8 rounded-lg hover:bg-emerald-100 text-slate-600 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button id="btnLayoutCompact" type="button" data-layout="compact"
+              class="export-layout-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-emerald-700 shadow-sm">
+              Compact Grid
+            </button>
+            <button id="btnLayoutPayroll" type="button" data-layout="payroll"
+              class="export-layout-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+              Company Payroll Layout
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnCopyTSV" type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              <i class="fa-regular fa-clipboard"></i>
+              <span>Copy TSV for Direct Paste</span>
+            </button>
+            <button id="btnDownloadCSV" type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold transition cursor-pointer">
+              <i class="fa-solid fa-download"></i>
+              <span>Download CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+          <div id="exportLayoutDesc"></div>
+          <div id="exportPreviewMeta" class="font-bold text-slate-700"></div>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-auto max-h-[50vh] matrix-scroll">
+          <table id="exportPreviewTable" class="w-full text-left border-collapse text-[11px]"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP LOGIC -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'showcase_shift_scheduler_v4';
+      const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const BREAK_THRESHOLD = 5.5; // strictly > 5.5h deducts 30m unpaid break
+
+      const DAY_TYPES = {
+        'Normal':       { cls: 'bg-slate-100 text-slate-700 border-slate-200', priority: 1 },
+        'Busy / Event': { cls: 'bg-rose-100 text-rose-800 border-rose-200', priority: 3 },
+        'Holiday':      { cls: 'bg-amber-100 text-amber-800 border-amber-200', priority: 2 },
+        'Slow':         { cls: 'bg-sky-100 text-sky-800 border-sky-200', priority: 0 }
+      };
+
+      // ---------- TIME & MATH HELPERS ----------
+      function getDefaultStoreHours(dayIdx) {
+        return dayIdx === 6
+          ? { open: '09:45', close: '19:15' }
+          : { open: '09:45', close: '22:15' };
+      }
+
+      function makeDefaultDayConfig(dayIdx) {
+        const def = getDefaultStoreHours(dayIdx);
+        return {
+          dayType: dayIdx === 5 ? 'Busy / Event' : 'Normal',
+          openTime: def.open,
+          closeTime: def.close,
+          minOpen: 1,
+          minClose: 1,
+          peakStart: '14:00',
+          peakEnd: '19:00',
+          minPeak: 0
+        };
+      }
+
+      function getStoreHours(dayIdx) {
+        const cfg = state.dailyStaffing && state.dailyStaffing[dayIdx];
+        const def = getDefaultStoreHours(dayIdx);
+        return {
+          open: (cfg && cfg.openTime) || def.open,
+          close: (cfg && cfg.closeTime) || def.close
+        };
+      }
+
+      function timeToMins(t) {
+        if (!t || typeof t !== 'string' || !t.includes(':')) return 0;
+        const parts = t.split(':').map(Number);
+        return (parts[0] || 0) * 60 + (parts[1] || 0);
+      }
+
+      function minsToTime(mins) {
+        const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(mins)));
+        const h = Math.floor(clamped / 60);
+        const m = clamped % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      }
+
+      function format12(t) {
+        if (!t || typeof t !== 'string' || !t.includes(':')) return '';
+        const parts = t.split(':');
+        let h = Number(parts[0]);
+        const mStr = parts[1];
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return h + ':' + mStr + ' ' + ampm;
+      }
+
+      function calcShift(start, end) {
+        const raw = Math.max(0, (timeToMins(end) - timeToMins(start)) / 60);
+        const breakMin = raw > BREAK_THRESHOLD ? 30 : 0;
+        const net = Math.max(0, raw - breakMin / 60);
+        return { raw: raw, breakMin: breakMin, net: net };
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // ---------- APP STATE ----------
+      let state = {
+        targetHours: 217.5,
+        dailyStaffing: DAYS.map(function (_, d) { return makeDefaultDayConfig(d); }),
+        employees: [],
+        schedule: {}
+      };
+
+      let editingEmpId = null;
+      let draftMustShifts = [];
+      let activeModal = { empId: null, dayIdx: null, status: 'SHIFT' };
+      let currentExportLayout = 'compact';
+      let toastTimer = null;
+
+      // ---------- TOAST HELPER ----------
+      function showToast(msg, type) {
+        const toast = document.getElementById('toast');
+        const icon = document.getElementById('toastIcon');
+        document.getElementById('toastMsg').textContent = msg;
+        icon.className = type === 'error'
+          ? 'fa-solid fa-triangle-exclamation text-red-400'
+          : 'fa-solid fa-circle-check text-emerald-400';
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 2600);
+      }
+
+      // ---------- PERSISTENCE ----------
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.warn('Could not save to localStorage:', e);
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.employees)) {
+              state = parsed;
+              if (!Array.isArray(state.dailyStaffing) || state.dailyStaffing.length !== 7) {
+                state.dailyStaffing = DAYS.map(function (_, d) { return makeDefaultDayConfig(d); });
+              } else {
+                state.dailyStaffing = state.dailyStaffing.map(function (cfg, d) {
+                  return Object.assign({}, makeDefaultDayConfig(d), cfg);
+                });
+              }
+              if (!state.schedule) state.schedule = {};
+              return true;
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to load from localStorage:', e);
+        }
+        return false;
+      }
+
+      function makeDefaultAvail() {
+        return ['OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN'];
+      }
+
+      function ensureEmpSchedule(empId) {
+        if (!state.schedule[empId]) {
+          state.schedule[empId] = DAYS.map(function () {
+            return { status: 'OFF', start: '', end: '', note: '' };
+          });
+        }
+      }
+
+      // ---------- SAMPLE DEMO DATA ----------
+      function loadSampleData(notify) {
+        state.targetHours = 217.5;
+        state.dailyStaffing = [
+          Object.assign({}, makeDefaultDayConfig(0), { dayType: 'Normal', minOpen: 1, minClose: 1, minPeak: 0 }),
+          Object.assign({}, makeDefaultDayConfig(1), { dayType: 'Normal', minOpen: 1, minClose: 1, minPeak: 0 }),
+          Object.assign({}, makeDefaultDayConfig(2), { dayType: 'Normal', minOpen: 1, minClose: 1, minPeak: 0 }),
+          Object.assign({}, makeDefaultDayConfig(3), { dayType: 'Normal', minOpen: 1, minClose: 1, minPeak: 0 }),
+          Object.assign({}, makeDefaultDayConfig(4), { dayType: 'Busy / Event', minOpen: 1, minClose: 2, peakStart: '15:00', peakEnd: '20:00', minPeak: 2 }),
+          Object.assign({}, makeDefaultDayConfig(5), { dayType: 'Busy / Event', minOpen: 2, minClose: 2, peakStart: '13:00', peakEnd: '19:00', minPeak: 3 }),
+          Object.assign({}, makeDefaultDayConfig(6), { dayType: 'Slow', minOpen: 1, minClose: 1, minPeak: 0 })
+        ];
+        state.employees = [
+          {
+            id: 'e1', empCode: 'EMP-101', name: 'Luci', role: 'Salary', keyholder: true, cashier: true,
+            minHrs: 35, maxHrs: 40,
+            mustShifts: [
+              { dayIdx: 0, start: '09:45', end: '17:45' },
+              { dayIdx: 1, start: '09:45', end: '17:45' },
+              { dayIdx: 2, start: '09:45', end: '17:45' }
+            ],
+            avail: ['OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'NA']
+          },
+          {
+            id: 'e2', empCode: 'EMP-102', name: 'Pa', role: 'Hourly', keyholder: true, cashier: true,
+            minHrs: 25, maxHrs: 40,
+            mustShifts: [
+              { dayIdx: 5, start: '09:45', end: '17:45' }
+            ],
+            avail: ['OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN']
+          },
+          {
+            id: 'e3', empCode: 'EMP-103', name: 'Ki', role: 'Hourly', keyholder: false, cashier: true,
+            minHrs: 15, maxHrs: 32,
+            mustShifts: [],
+            avail: ['PM', 'OPEN', 'OPEN', 'RO', 'OPEN', 'OPEN', 'OPEN']
+          },
+          {
+            id: 'e4', empCode: 'EMP-104', name: 'An', role: 'Hourly', keyholder: false, cashier: true,
+            minHrs: 10, maxHrs: 28,
+            mustShifts: [],
+            avail: ['OPEN', 'RO', 'OPEN', 'NA', 'PM', 'AM', 'OPEN']
+          },
+          {
+            id: 'e5', empCode: 'EMP-105', name: 'Qua', role: 'Hourly', keyholder: false, cashier: true,
+            minHrs: 10, maxHrs: 28,
+            mustShifts: [],
+            avail: ['RO', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN']
+          },
+          {
+            id: 'e6', empCode: 'EMP-106', name: 'Sa', role: 'Hourly', keyholder: true, cashier: true,
+            minHrs: 15, maxHrs: 32,
+            mustShifts: [],
+            avail: ['OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN', 'OPEN']
+          },
+          {
+            id: 'e7', empCode: 'EMP-107', name: 'Nick', role: 'Hourly', keyholder: false, cashier: false,
+            minHrs: 8, maxHrs: 20,
+            mustShifts: [
+              { dayIdx: 6, start: '12:15', end: '19:15' }
+            ],
+            avail: ['NA', 'NA', 'NA', 'NA', 'PM', 'OPEN', 'OPEN']
+          },
+          {
+            id: 'e8', empCode: 'EMP-108', name: 'Na', role: 'Hourly', keyholder: false, cashier: false,
+            minHrs: 10, maxHrs: 24,
+            mustShifts: [],
+            avail: ['NA', 'PM', 'PM', 'PM', 'PM', 'AM', 'NA']
+          }
+        ];
+        document.getElementById('targetHoursInput').value = state.targetHours;
+        autoGenerateSchedule(false);
+        saveState();
+        renderAll();
+        if (notify) showToast('Demo team & schedule loaded');
+      }
+
+      // ---------- SMART AUTO-GENERATE ALGORITHM ----------
+      function autoGenerateSchedule(notify) {
+        const newSched = {};
+        const assignedHrs = {};
+        let totalNet = 0;
+
+        state.employees.forEach(function (emp) {
+          assignedHrs[emp.id] = 0;
+          newSched[emp.id] = DAYS.map(function (_, d) {
+            const av = (emp.avail && emp.avail[d]) || 'OPEN';
+            if (av === 'RO') return { status: 'RO', start: '', end: '', note: '' };
+            if (av === 'NA') return { status: 'NA', start: '', end: '', note: '' };
+            return { status: 'OFF', start: '', end: '', note: '' };
+          });
+        });
+
+        function canWork(emp, d, isOpenSlot, isCloseSlot) {
+          if (newSched[emp.id][d].status !== 'OFF') return false;
+          const av = (emp.avail && emp.avail[d]) || 'OPEN';
+          if (av === 'RO' || av === 'NA') return false;
+          if (isOpenSlot && av === 'PM') return false;
+          if (isCloseSlot && av === 'AM') return false;
+          const maxH = Number(emp.maxHrs) || 40;
+          if (assignedHrs[emp.id] >= maxH - 3.5) return false;
+          return true;
+        }
+
+        function sortCandidates(list) {
+          return list.slice().sort(function (a, b) {
+            const aSal = a.role === 'Salary' ? 1 : 0;
+            const bSal = b.role === 'Salary' ? 1 : 0;
+            if (aSal !== bSal) return bSal - aSal;
+
+            const aBelowMin = assignedHrs[a.id] < (Number(a.minHrs) || 0) ? 1 : 0;
+            const bBelowMin = assignedHrs[b.id] < (Number(b.minHrs) || 0) ? 1 : 0;
+            if (aBelowMin !== bBelowMin) return bBelowMin - aBelowMin;
+
+            return assignedHrs[a.id] - assignedHrs[b.id];
+          });
+        }
+
+        function assignShift(emp, d, start, end, isMust) {
+          const hrs = getStoreHours(d);
+          let s = start;
+          let e = end;
+          const calc = calcShift(s, e);
+          const maxH = Number(emp.maxHrs) || 40;
+
+          if (!isMust && assignedHrs[emp.id] + calc.net > maxH + 0.01) {
+            const remaining = maxH - assignedHrs[emp.id];
+            if (remaining < 4) return false;
+            const sM = timeToMins(s);
+            const rawNeeded = remaining > BREAK_THRESHOLD ? remaining + 0.5 : remaining;
+            e = minsToTime(Math.min(timeToMins(hrs.close), sM + Math.round(rawNeeded * 2) / 2 * 60));
+            if (timeToMins(e) - timeToMins(s) < 4 * 60) return false;
+          }
+
+          const finalStats = calcShift(s, e);
+          newSched[emp.id][d] = { status: 'SHIFT', start: s, end: e, note: '' };
+          assignedHrs[emp.id] += finalStats.net;
+          totalNet += finalStats.net;
+          return true;
+        }
+
+        // 1. Lock in mandatory Must Shifts first (unless RO/NA conflict)
+        state.employees.forEach(function (emp) {
+          (emp.mustShifts || []).forEach(function (ms) {
+            const d = Number(ms.dayIdx);
+            if (d < 0 || d > 6 || !ms.start || !ms.end) return;
+            const av = (emp.avail && emp.avail[d]) || 'OPEN';
+            if (av === 'RO' || av === 'NA') return;
+            if (newSched[emp.id][d].status !== 'SHIFT') {
+              assignShift(emp, d, ms.start, ms.end, true);
+            }
+          });
+        });
+
+        // 2A. Opening Keyholder + Min Open headcount per day
+        for (let d = 0; d < 7; d++) {
+          const hrs = getStoreHours(d);
+          const openM = timeToMins(hrs.open);
+          const closeM = timeToMins(hrs.close);
+          const minOpen = Number((state.dailyStaffing[d] || {}).minOpen) || 1;
+
+          const hasOpenKey = state.employees.some(function (e) {
+            return e.keyholder && newSched[e.id][d].status === 'SHIFT' && timeToMins(newSched[e.id][d].start) <= openM;
+          });
+          if (!hasOpenKey) {
+            const keyCands = sortCandidates(state.employees.filter(function (e) {
+              return e.keyholder && canWork(e, d, true, false);
+            }));
+            if (keyCands.length > 0) {
+              const shiftEnd = minsToTime(Math.min(closeM, openM + 8 * 60));
+              assignShift(keyCands[0], d, hrs.open, shiftEnd, false);
+            }
+          }
+
+          let openCount = state.employees.filter(function (e) {
+            return newSched[e.id][d].status === 'SHIFT' && timeToMins(newSched[e.id][d].start) <= openM;
+          }).length;
+          while (openCount < minOpen) {
+            const extra = sortCandidates(state.employees.filter(function (e) {
+              return canWork(e, d, true, false);
+            }));
+            if (extra.length === 0) break;
+            const shiftEnd = minsToTime(Math.min(closeM, openM + 5.5 * 60));
+            if (!assignShift(extra[0], d, hrs.open, shiftEnd, false)) break;
+            openCount++;
+          }
+        }
+
+        // 2B. Closing Cashier + Min Close headcount per day
+        for (let d = 0; d < 7; d++) {
+          const hrs = getStoreHours(d);
+          const openM = timeToMins(hrs.open);
+          const closeM = timeToMins(hrs.close);
+          const minClose = Number((state.dailyStaffing[d] || {}).minClose) || 1;
+
+          const hasCloseCash = state.employees.some(function (e) {
+            return e.cashier && newSched[e.id][d].status === 'SHIFT' && timeToMins(newSched[e.id][d].end) >= closeM;
+          });
+          if (!hasCloseCash) {
+            const cashCands = sortCandidates(state.employees.filter(function (e) {
+              return e.cashier && canWork(e, d, false, true);
+            }));
+            if (cashCands.length > 0) {
+              const dur = d === 6 ? 7 : 8;
+              const shiftStart = minsToTime(Math.max(openM, closeM - dur * 60));
+              assignShift(cashCands[0], d, shiftStart, hrs.close, false);
+            }
+          }
+
+          let closeCount = state.employees.filter(function (e) {
+            return newSched[e.id][d].status === 'SHIFT' && timeToMins(newSched[e.id][d].end) >= closeM;
+          }).length;
+          while (closeCount < minClose) {
+            const extra = sortCandidates(state.employees.filter(function (e) {
+              return canWork(e, d, false, true);
+            }));
+            if (extra.length === 0) break;
+            const shiftStart = minsToTime(Math.max(openM, closeM - 5.5 * 60));
+            if (!assignShift(extra[0], d, shiftStart, hrs.close, false)) break;
+            closeCount++;
+          }
+        }
+
+        // 2C. Optional Peak Hours Min Staff per day
+        for (let d = 0; d < 7; d++) {
+          const cfg = state.dailyStaffing[d] || {};
+          const minPeak = Number(cfg.minPeak) || 0;
+          if (minPeak <= 0 || !cfg.peakStart || !cfg.peakEnd) continue;
+          const pStartM = timeToMins(cfg.peakStart);
+          const pEndM = timeToMins(cfg.peakEnd);
+          const hrs = getStoreHours(d);
+          const openM = timeToMins(hrs.open);
+          const closeM = timeToMins(hrs.close);
+
+          let peakCount = state.employees.filter(function (e) {
+            const c = newSched[e.id][d];
+            return c.status === 'SHIFT' && timeToMins(c.start) < pEndM && timeToMins(c.end) > pStartM;
+          }).length;
+
+          while (peakCount < minPeak) {
+            const extra = sortCandidates(state.employees.filter(function (e) {
+              return canWork(e, d, false, false);
+            }));
+            if (extra.length === 0) break;
+            const s = minsToTime(Math.max(openM, pStartM));
+            const e = minsToTime(Math.min(closeM, Math.max(pEndM, timeToMins(s) + 5 * 60)));
+            if (!assignShift(extra[0], d, s, e, false)) break;
+            peakCount++;
+          }
+        }
+
+        // 3. Bring Salary employees toward maxHrs
+        state.employees.filter(function (e) { return e.role === 'Salary'; }).forEach(function (emp) {
+          for (let d = 0; d < 7; d++) {
+            if (assignedHrs[emp.id] >= (Number(emp.maxHrs) || 40) - 1) break;
+            if (!canWork(emp, d, false, false)) continue;
+            const hrs = getStoreHours(d);
+            const av = (emp.avail && emp.avail[d]) || 'OPEN';
+            const s = av === 'PM' ? minsToTime(timeToMins(hrs.close) - 5.5 * 60) : hrs.open;
+            const e = minsToTime(Math.min(timeToMins(hrs.close), timeToMins(s) + 8 * 60));
+            assignShift(emp, d, s, e, false);
+          }
+        });
+
+        // 4. Bring employees below their Min Weekly Hours up
+        state.employees.forEach(function (emp) {
+          const minH = Number(emp.minHrs) || 0;
+          if (minH <= 0) return;
+          for (let d = 0; d < 7; d++) {
+            if (assignedHrs[emp.id] >= minH - 0.01) break;
+            if (!canWork(emp, d, false, false)) continue;
+            const hrs = getStoreHours(d);
+            const av = (emp.avail && emp.avail[d]) || 'OPEN';
+            const s = av === 'PM' ? minsToTime(timeToMins(hrs.close) - 5.5 * 60) : (av === 'AM' ? hrs.open : minsToTime(timeToMins(hrs.open) + 120));
+            const e = minsToTime(Math.min(timeToMins(hrs.close), timeToMins(s) + 6 * 60));
+            assignShift(emp, d, s, e, false);
+          }
+        });
+
+        // 5. Balance remaining hours toward Target Reg Hours (prioritizing Busy/Event & Holiday days)
+        const target = Number(state.targetHours) || 217.5;
+        let guard = 0;
+        while (totalNet < target - 3 && guard < 40) {
+          guard++;
+          let placed = false;
+          const dayOrder = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) {
+            const pA = (DAY_TYPES[(state.dailyStaffing[a] || {}).dayType] || DAY_TYPES['Normal']).priority;
+            const pB = (DAY_TYPES[(state.dailyStaffing[b] || {}).dayType] || DAY_TYPES['Normal']).priority;
+            if (pA !== pB) return pB - pA;
+            const sumDay = function (day) {
+              return state.employees.reduce(function (acc, emp) {
+                const c = newSched[emp.id][day];
+                return acc + (c.status === 'SHIFT' ? calcShift(c.start, c.end).net : 0);
+              }, 0);
+            };
+            return sumDay(a) - sumDay(b);
+          });
+
+          for (let i = 0; i < dayOrder.length; i++) {
+            const d = dayOrder[i];
+            if (totalNet >= target - 3) break;
+            const cands = sortCandidates(state.employees.filter(function (e) {
+              return canWork(e, d, false, false);
+            }));
+            if (cands.length === 0) continue;
+            const emp = cands[0];
+            const hrs = getStoreHours(d);
+            const av = (emp.avail && emp.avail[d]) || 'OPEN';
+            const s = av === 'PM' ? minsToTime(timeToMins(hrs.close) - 5.0 * 60) : (av === 'AM' ? hrs.open : minsToTime(timeToMins(hrs.open) + 150));
+            const remaining = target - totalNet;
+            const desired = Math.min(7, Math.max(4.5, remaining));
+            const rawDur = desired > BREAK_THRESHOLD ? desired + 0.5 : desired;
+            const e = minsToTime(Math.min(timeToMins(hrs.close), timeToMins(s) + Math.round(rawDur * 2) / 2 * 60));
+            if (assignShift(emp, d, s, e, false)) {
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) break;
+        }
+
+        state.schedule = newSched;
+        saveState();
+        renderAll();
+        if (notify) showToast('Schedule auto-generated successfully');
+      }
+
+      // ---------- RENDERING ----------
+      function renderAll() {
+        renderSchedule();
+        renderTeamList();
+        renderDailyStaffing();
+      }
+
+      function renderSchedule() {
+        const head = document.getElementById('scheduleHead');
+        const body = document.getElementById('scheduleBody');
+        const foot = document.getElementById('scheduleFoot');
+
+        const dayTotals = [0, 0, 0, 0, 0, 0, 0];
+        const alerts = [];
+        let grandTotal = 0;
+        let hasOTAlert = false;
+        let hasCoverageAlert = false;
+
+        head.innerHTML =
+          '<tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-600">' +
+          '<th class="p-3 sticky left-0 bg-slate-50 z-20 border-r border-slate-200 min-w-[145px]">Employee</th>' +
+          DAYS.map(function (day, d) {
+            const hrs = getStoreHours(d);
+            const dayType = (state.dailyStaffing[d] && state.dailyStaffing[d].dayType) || 'Normal';
+            const badgeCls = (DAY_TYPES[dayType] || DAY_TYPES['Normal']).cls;
+            return (
+              '<th class="p-2.5 text-center border-r border-slate-200 min-w-[116px]">' +
+              '<div class="font-extrabold text-slate-800">' + day + '</div>' +
+              '<div class="mt-0.5"><span class="inline-block px-1.5 py-0.5 rounded-full border text-[9px] font-bold normal-case ' + badgeCls + '">' + escapeHtml(dayType) + '</span></div>' +
+              '<div class="text-[9px] font-medium text-slate-400 normal-case mt-0.5">' + format12(hrs.open).replace(':00', '') + '–' + format12(hrs.close).replace(':00', '') + '</div>' +
+              '</th>'
+            );
+          }).join('') +
+          '<th class="p-2.5 text-center min-w-[95px]">Total Hrs</th>' +
+          '</tr>';
+
+        if (state.employees.length === 0) {
+          body.innerHTML = '<tr><td colspan="9" class="p-8 text-center text-sm text-slate-500">No team members yet. Go to <strong>Team Setup</strong> to add employees or reset demo data.</td></tr>';
+        } else {
+          body.innerHTML = state.employees.map(function (emp) {
+            ensureEmpSchedule(emp.id);
+            let empNet = 0;
+            let empBreak = 0;
+
+            const dayCells = DAYS.map(function (_, d) {
+              const cell = state.schedule[emp.id][d] || { status: 'OFF', start: '', end: '', note: '' };
+              const av = (emp.avail && emp.avail[d]) || 'OPEN';
+              let bg = 'bg-white hover:bg-slate-50';
+              let inner = '<span class="text-slate-300 text-xs font-medium">—</span>';
+
+              if (cell.status === 'SHIFT' && cell.start && cell.end) {
+                const stats = calcShift(cell.start, cell.end);
+                empNet += stats.net;
+                empBreak += stats.breakMin;
+                dayTotals[d] += stats.net;
+                grandTotal += stats.net;
+
+                const mustDef = (emp.mustShifts || []).find(function (ms) { return Number(ms.dayIdx) === d; });
+                const matchesMust = mustDef && mustDef.start === cell.start && mustDef.end === cell.end;
+
+                if (av === 'RO' || av === 'NA') {
+                  alerts.push('<strong>' + escapeHtml(emp.name) + '</strong> is scheduled on <strong>' + DAYS[d] + '</strong> despite being marked <strong>' + av + '</strong>.');
+                  bg = 'bg-red-50 hover:bg-red-100';
+                } else if (matchesMust) {
+                  bg = 'bg-purple-50 hover:bg-purple-100';
+                } else {
+                  bg = 'bg-indigo-50/40 hover:bg-indigo-50';
+                }
+
+                inner =
+                  '<div class="font-bold text-slate-900 text-[11px] sm:text-xs leading-tight">' + format12(cell.start) + '</div>' +
+                  '<div class="text-slate-500 text-[10px] sm:text-[11px] leading-tight">' + format12(cell.end) + '</div>' +
+                  '<div class="mt-1 flex items-center justify-center gap-1 flex-wrap">' +
+                  '<span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold">' + stats.net.toFixed(2) + 'h</span>' +
+                  (matchesMust ? '<span class="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[9px] font-bold uppercase"><i class="fa-solid fa-lock text-[7px] mr-0.5"></i>MUST</span>' : '') +
+                  (stats.breakMin > 0 ? '<span class="px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 text-[9px] font-bold">30m break</span>' : '') +
+                  '</div>' +
+                  (cell.note ? '<div class="mt-0.5 text-[9px] text-slate-500 truncate max-w-[95px] mx-auto">' + escapeHtml(cell.note) + '</div>' : '');
+              } else if (cell.status === 'RO') {
+                bg = 'bg-orange-50/70 hover:bg-orange-100/70';
+                inner = '<span class="px-2 py-0.5 rounded-md bg-orange-100 text-orange-700 text-[10px] font-bold">RO</span>' +
+                  (cell.note ? '<div class="text-[9px] text-orange-600 mt-0.5 truncate">' + escapeHtml(cell.note) + '</div>' : '');
+              } else if (cell.status === 'NA') {
+                bg = 'bg-slate-100/80 hover:bg-slate-200/70';
+                inner = '<span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px] font-bold">NA</span>' +
+                  (cell.note ? '<div class="text-[9px] text-slate-500 mt-0.5 truncate">' + escapeHtml(cell.note) + '</div>' : '');
+              } else if (cell.note) {
+                inner = '<span class="text-[10px] text-slate-500">' + escapeHtml(cell.note) + '</span>';
+              }
+
+              return '<td data-emp="' + escapeHtml(emp.id) + '" data-day="' + d + '" class="sched-cell p-2 text-center border-r border-slate-200 align-middle cursor-pointer transition ' + bg + '">' + inner + '</td>';
+            }).join('');
+
+            const minH = Number(emp.minHrs) || 0;
+            const maxH = Number(emp.maxHrs) || 40;
+            const isOT = empNet > 44.001;
+            let hrsColor = 'text-slate-900';
+            if (isOT) {
+              hrsColor = 'text-red-600';
+              hasOTAlert = true;
+              alerts.push('<span class="text-red-700 font-bold">OT Risk (&gt;44h):</span> <strong>' + escapeHtml(emp.name) + '</strong> has <strong>' + empNet.toFixed(2) + 'h</strong> (exceeds 44.0h Ontario overtime threshold).');
+            } else if (minH > 0 && empNet < minH - 0.01) {
+              hrsColor = 'text-amber-600';
+              alerts.push('<strong>' + escapeHtml(emp.name) + '</strong> has <strong>' + empNet.toFixed(2) + 'h</strong> (below ' + minH + 'h min).');
+            } else if (empNet > maxH + 0.01) {
+              hrsColor = 'text-red-600';
+              alerts.push('<strong>' + escapeHtml(emp.name) + '</strong> has <strong>' + empNet.toFixed(2) + 'h</strong> (exceeds ' + maxH + 'h max).');
+            }
+
+            (emp.mustShifts || []).forEach(function (ms) {
+              const d = Number(ms.dayIdx);
+              const cell = state.schedule[emp.id][d];
+              const av = (emp.avail && emp.avail[d]) || 'OPEN';
+              if (av === 'RO' || av === 'NA') {
+                alerts.push('<strong>' + escapeHtml(emp.name) + '</strong> Must Shift on <strong>' + DAYS[d] + ' (' + format12(ms.start) + '–' + format12(ms.end) + ')</strong> conflicts with <strong>' + av + '</strong>.');
+              } else if (!cell || cell.status !== 'SHIFT') {
+                alerts.push('<strong>' + escapeHtml(emp.name) + '</strong> is missing Must Shift on <strong>' + DAYS[d] + ' (' + format12(ms.start) + '–' + format12(ms.end) + ')</strong>.');
+              } else if (cell.start !== ms.start || cell.end !== ms.end) {
+                alerts.push('<strong>' + escapeHtml(emp.name) + '</strong> Must Shift on <strong>' + DAYS[d] + '</strong> was altered (expected ' + format12(ms.start) + '–' + format12(ms.end) + ').');
+              }
+            });
+
+            return (
+              '<tr class="hover:bg-slate-50/40">' +
+              '<td class="p-3 sticky left-0 bg-white z-10 border-r border-slate-200 align-middle">' +
+              '<div class="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5">' +
+              escapeHtml(emp.name) +
+              (emp.role === 'Salary' ? ' <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[9px] font-bold uppercase">Sal</span>' : '') +
+              '</div>' +
+              (emp.empCode ? '<div class="text-[10px] font-medium text-slate-400 leading-tight mt-0.5">' + escapeHtml(emp.empCode) + '</div>' : '') +
+              '<div class="flex flex-wrap gap-1 mt-1">' +
+              (emp.keyholder ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-semibold"><i class="fa-solid fa-key text-[8px]"></i>Key</span>' : '') +
+              (emp.cashier ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-semibold"><i class="fa-solid fa-cash-register text-[8px]"></i>Cash</span>' : '') +
+              ((emp.mustShifts || []).length > 0 ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[9px] font-semibold"><i class="fa-solid fa-lock text-[7px]"></i>' + emp.mustShifts.length + ' Must</span>' : '') +
+              '</div></td>' +
+              dayCells +
+              '<td class="p-2.5 text-center align-middle bg-slate-50/60">' +
+              '<div class="text-sm font-extrabold ' + hrsColor + '">' + empNet.toFixed(2) + '</div>' +
+              (isOT ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-bold uppercase"><i class="fa-solid fa-triangle-exclamation text-[8px]"></i>OT Risk (&gt;44h)</span></div>' : '') +
+              '<div class="text-[10px] font-medium text-slate-500">Range: ' + minH + '–' + maxH + 'h</div>' +
+              (empBreak > 0 ? '<div class="text-[9px] text-cyan-700 font-semibold">' + empBreak + 'm brk</div>' : '') +
+              '</td></tr>'
+            );
+          }).join('');
+        }
+
+        // Daily coverage compliance checks
+        for (let d = 0; d < 7; d++) {
+          const hrs = getStoreHours(d);
+          const openM = timeToMins(hrs.open);
+          const closeM = timeToMins(hrs.close);
+          const req = state.dailyStaffing[d] || { minOpen: 1, minClose: 1 };
+
+          const openers = state.employees.filter(function (emp) {
+            const c = state.schedule[emp.id] && state.schedule[emp.id][d];
+            return c && c.status === 'SHIFT' && timeToMins(c.start) <= openM;
+          });
+          const closers = state.employees.filter(function (emp) {
+            const c = state.schedule[emp.id] && state.schedule[emp.id][d];
+            return c && c.status === 'SHIFT' && timeToMins(c.end) >= closeM;
+          });
+
+          if (!openers.some(function (e) { return e.keyholder; })) {
+            hasCoverageAlert = true;
+            alerts.push('<strong>' + DAYS[d] + ':</strong> Missing <strong>Keyholder</strong> at Opening (' + format12(hrs.open) + ').');
+          }
+          if (openers.length < (Number(req.minOpen) || 1)) {
+            hasCoverageAlert = true;
+            alerts.push('<strong>' + DAYS[d] + ':</strong> Opening staff is <strong>' + openers.length + '</strong> (below Min Open of ' + req.minOpen + ').');
+          }
+          if (!closers.some(function (e) { return e.cashier; })) {
+            hasCoverageAlert = true;
+            alerts.push('<strong>' + DAYS[d] + ':</strong> Missing <strong>Cashier Close</strong> at Closing (' + format12(hrs.close) + ').');
+          }
+          if (closers.length < (Number(req.minClose) || 1)) {
+            hasCoverageAlert = true;
+            alerts.push('<strong>' + DAYS[d] + ':</strong> Closing staff is <strong>' + closers.length + '</strong> (below Min Close of ' + req.minClose + ').');
+          }
+
+          const minPeak = Number(req.minPeak) || 0;
+          if (minPeak > 0 && req.peakStart && req.peakEnd) {
+            const pStartM = timeToMins(req.peakStart);
+            const pEndM = timeToMins(req.peakEnd);
+            const peakStaff = state.employees.filter(function (emp) {
+              const c = state.schedule[emp.id] && state.schedule[emp.id][d];
+              return c && c.status === 'SHIFT' && timeToMins(c.start) < pEndM && timeToMins(c.end) > pStartM;
+            });
+            if (peakStaff.length < minPeak) {
+              hasCoverageAlert = true;
+              alerts.push('<strong>' + DAYS[d] + ':</strong> Peak Hours (' + format12(req.peakStart) + '–' + format12(req.peakEnd) + ') staff is <strong>' + peakStaff.length + '</strong> (below Min Peak of ' + minPeak + ').');
+            }
+          }
+        }
+
+        // Footer totals
+        foot.innerHTML =
+          '<tr class="bg-slate-900 text-white text-xs font-bold">' +
+          '<td class="p-3 sticky left-0 bg-slate-900 z-10 border-r border-slate-700">Daily Total / %</td>' +
+          dayTotals.map(function (t) {
+            const pct = grandTotal > 0 ? Math.round((t / grandTotal) * 100) : 0;
+            return '<td class="p-2.5 text-center border-r border-slate-700"><div>' + t.toFixed(1) + 'h</div><div class="text-[10px] font-medium text-slate-300">' + pct + '%</div></td>';
+          }).join('') +
+          '<td class="p-2.5 text-center"><div class="text-sm font-extrabold text-emerald-300">' + grandTotal.toFixed(2) + 'h</div><div class="text-[10px] text-slate-300">100%</div></td>' +
+          '</tr>';
+
+        // KPIs
+        const target = Number(state.targetHours) || 0;
+        const variance = grandTotal - target;
+        document.getElementById('scheduledHoursDisplay').textContent = grandTotal.toFixed(2);
+        document.getElementById('varianceDisplay').textContent = (variance > 0 ? '+' : '') + variance.toFixed(2);
+        document.getElementById('printTarget').textContent = target.toFixed(2);
+        document.getElementById('printScheduled').textContent = grandTotal.toFixed(2);
+        document.getElementById('printVariance').textContent = (variance > 0 ? '+' : '') + variance.toFixed(2);
+
+        const vBadge = document.getElementById('varianceBadge');
+        if (Math.abs(variance) < 0.05) {
+          vBadge.className = 'flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-emerald-50 border-emerald-200 text-emerald-700';
+        } else if (Math.abs(variance) <= 10) {
+          vBadge.className = 'flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-amber-50 border-amber-200 text-amber-700';
+        } else {
+          vBadge.className = 'flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-red-50 border-red-200 text-red-700';
+        }
+
+        // Readiness Status Badge
+        const isReady = Math.abs(variance) <= 2.001 && !hasCoverageAlert && !hasOTAlert;
+        const rBadge = document.getElementById('readinessBadge');
+        const rIcon = document.getElementById('readinessIcon');
+        const rText = document.getElementById('readinessText');
+        if (isReady) {
+          rBadge.className = 'flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-emerald-50 border-emerald-200 text-emerald-700';
+          rIcon.className = 'fa-solid fa-circle-check text-emerald-600';
+          rText.textContent = 'Ready to Submit';
+        } else if (hasOTAlert) {
+          rBadge.className = 'flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-red-50 border-red-200 text-red-700';
+          rIcon.className = 'fa-solid fa-circle-exclamation text-red-600';
+          rText.textContent = 'Needs Review';
+        } else {
+          rBadge.className = 'flex items-center gap-1.5 rounded-xl px-3 py-1.5 border text-xs sm:text-sm font-bold bg-amber-50 border-amber-200 text-amber-700';
+          rIcon.className = 'fa-solid fa-triangle-exclamation text-amber-600';
+          rText.textContent = 'Needs Review';
+        }
+
+        // Alerts banner
+        const banner = document.getElementById('alertsBanner');
+        if (alerts.length === 0) {
+          banner.className = 'rounded-2xl border p-3.5 bg-emerald-50 border-emerald-200 text-emerald-800 flex items-center gap-2.5 text-xs sm:text-sm font-semibold no-print';
+          banner.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 text-base"></i><span>All compliance checks passed! Opening Keyholder, Closing Cashier, Min Open/Close/Peak counts, Min/Max hours, and Must Shifts are satisfied.</span>';
+        } else {
+          banner.className = 'rounded-2xl border p-3.5 bg-amber-50 border-amber-200 text-amber-950 no-print';
+          banner.innerHTML =
+            '<div class="flex items-center gap-2 text-xs sm:text-sm font-bold mb-1.5">' +
+            '<i class="fa-solid fa-triangle-exclamation text-amber-600"></i>' +
+            '<span>' + alerts.length + ' Compliance Alert' + (alerts.length > 1 ? 's' : '') + '</span>' +
+            '</div>' +
+            '<ul class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-xs list-disc list-inside text-amber-900">' +
+            alerts.map(function (a) { return '<li>' + a + '</li>'; }).join('') +
+            '</ul>';
+        }
+      }
+
+      // ---------- TEAM SETUP RENDERING ----------
+      function renderDraftMustShifts() {
+        const container = document.getElementById('mustShiftsList');
+        if (draftMustShifts.length === 0) {
+          container.innerHTML = '<div class="text-xs text-purple-700/70 italic py-1">No mandatory shifts added yet. Click <strong>+ Add Must Shift</strong> to lock in a fixed day &amp; time.</div>';
+          return;
+        }
+        container.innerHTML = draftMustShifts.map(function (ms, idx) {
+          return (
+            '<div class="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-white border border-purple-200">' +
+            '<select data-ms-idx="' + idx + '" data-ms-field="dayIdx" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white">' +
+            DAYS.map(function (day, d) {
+              return '<option value="' + d + '"' + (Number(ms.dayIdx) === d ? ' selected' : '') + '>' + day + '</option>';
+            }).join('') +
+            '</select>' +
+            '<input data-ms-idx="' + idx + '" data-ms-field="start" type="time" value="' + escapeHtml(ms.start) + '" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold" />' +
+            '<span class="text-xs text-slate-400 font-bold">to</span>' +
+            '<input data-ms-idx="' + idx + '" data-ms-field="end" type="time" value="' + escapeHtml(ms.end) + '" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold" />' +
+            '<button data-ms-del="' + idx + '" type="button" class="ml-auto w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer" title="Remove Must Shift"><i class="fa-solid fa-xmark text-xs"></i></button>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderEmpAvailInputs(avail) {
+        const list = avail || makeDefaultAvail();
+        const container = document.getElementById('empAvailInputs');
+        container.innerHTML = DAYS.map(function (day, d) {
+          const val = list[d] || 'OPEN';
+          return (
+            '<div class="p-2 rounded-xl border border-slate-200 bg-slate-50">' +
+            '<div class="text-[10px] font-bold text-slate-600 uppercase mb-1">' + day + '</div>' +
+            '<select data-avail-day="' + d + '" class="w-full px-1.5 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white">' +
+            '<option value="OPEN"' + (val === 'OPEN' ? ' selected' : '') + '>Open</option>' +
+            '<option value="AM"' + (val === 'AM' ? ' selected' : '') + '>Morning Only</option>' +
+            '<option value="PM"' + (val === 'PM' ? ' selected' : '') + '>Evening Only</option>' +
+            '<option value="RO"' + (val === 'RO' ? ' selected' : '') + '>RO</option>' +
+            '<option value="NA"' + (val === 'NA' ? ' selected' : '') + '>NA</option>' +
+            '</select></div>'
+          );
+        }).join('');
+      }
+
+      function renderTeamList() {
+        const list = document.getElementById('teamList');
+        if (state.employees.length === 0) {
+          list.innerHTML = '<div class="col-span-2 text-center py-8 text-sm text-slate-500">No employees added yet.</div>';
+          return;
+        }
+        list.innerHTML = state.employees.map(function (emp) {
+          const roleCls = emp.role === 'Salary' ? 'bg-purple-100 text-purple-700' : 'bg-slate-200 text-slate-700';
+          return (
+            '<div class="rounded-2xl border border-slate-200 p-3.5 bg-slate-50/50 hover:bg-white hover:shadow-sm transition flex flex-col justify-between gap-2">' +
+            '<div>' +
+            '<div class="flex items-start justify-between gap-2">' +
+            '<div>' +
+            '<div class="flex items-center gap-1.5 flex-wrap">' +
+            '<span class="font-bold text-slate-900 text-sm">' + escapeHtml(emp.name) + '</span>' +
+            '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ' + roleCls + '">' + escapeHtml(emp.role) + '</span>' +
+            '</div>' +
+            (emp.empCode ? '<div class="text-[10px] font-medium text-slate-400 leading-tight mt-0.5">' + escapeHtml(emp.empCode) + '</div>' : '') +
+            '</div>' +
+            '<div class="flex items-center gap-1">' +
+            '<button data-edit-emp="' + escapeHtml(emp.id) + '" type="button" class="w-7 h-7 rounded-lg hover:bg-indigo-100 text-indigo-600 flex items-center justify-center cursor-pointer" title="Edit"><i class="fa-solid fa-pen text-xs"></i></button>' +
+            '<button data-del-emp="' + escapeHtml(emp.id) + '" type="button" class="w-7 h-7 rounded-lg hover:bg-red-100 text-red-600 flex items-center justify-center cursor-pointer" title="Delete"><i class="fa-solid fa-trash text-xs"></i></button>' +
+            '</div></div>' +
+            '<div class="flex flex-wrap gap-1 mt-1.5">' +
+            (emp.keyholder ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold"><i class="fa-solid fa-key mr-1"></i>Keyholder</span>' : '') +
+            (emp.cashier ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold"><i class="fa-solid fa-cash-register mr-1"></i>Cashier</span>' : '') +
+            '</div>' +
+            '<div class="text-xs text-slate-600 mt-1.5">Weekly Range: <strong>' + (emp.minHrs || 0) + '–' + (emp.maxHrs || 40) + ' hrs</strong></div>' +
+            ((emp.mustShifts || []).length > 0
+              ? '<div class="flex flex-wrap gap-1 mt-1.5">' + emp.mustShifts.map(function (ms) {
+                  return '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[9px] font-bold"><i class="fa-solid fa-lock text-[7px]"></i>' + DAYS[ms.dayIdx] + ' ' + format12(ms.start) + '–' + format12(ms.end) + '</span>';
+                }).join('') + '</div>'
+              : '') +
+            '<div class="flex flex-wrap gap-1 mt-2">' +
+            DAYS.map(function (day, d) {
+              const av = (emp.avail && emp.avail[d]) || 'OPEN';
+              if (av === 'OPEN') return '';
+              const cls = av === 'RO' ? 'bg-orange-100 text-orange-700' : (av === 'NA' ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-700');
+              return '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold ' + cls + '">' + day + ': ' + av + '</span>';
+            }).join('') +
+            '</div></div></div>'
+          );
+        }).join('');
+      }
+
+      function startEditEmp(id) {
+        const emp = state.employees.find(function (e) { return e.id === id; });
+        if (!emp) return;
+        editingEmpId = id;
+        document.getElementById('empFormTitle').textContent = 'Edit ' + emp.name;
+        document.getElementById('btnSaveEmp').innerHTML = '<i class="fa-solid fa-check"></i><span>Update Member</span>';
+        document.getElementById('btnCancelEdit').classList.remove('hidden');
+        document.getElementById('empName').value = emp.name;
+        document.getElementById('empCode').value = emp.empCode || '';
+        document.getElementById('empRole').value = emp.role;
+        document.getElementById('empMinHrs').value = emp.minHrs != null ? emp.minHrs : 0;
+        document.getElementById('empMaxHrs').value = emp.maxHrs != null ? emp.maxHrs : 40;
+        document.getElementById('empKeyholder').checked = !!emp.keyholder;
+        document.getElementById('empCashier').checked = !!emp.cashier;
+        draftMustShifts = (emp.mustShifts || []).map(function (ms) { return Object.assign({}, ms); });
+        renderDraftMustShifts();
+        renderEmpAvailInputs(emp.avail || makeDefaultAvail());
+      }
+
+      function resetEmpForm() {
+        editingEmpId = null;
+        document.getElementById('empFormTitle').textContent = 'Add Team Member';
+        document.getElementById('btnSaveEmp').innerHTML = '<i class="fa-solid fa-plus"></i><span>Add Member</span>';
+        document.getElementById('btnCancelEdit').classList.add('hidden');
+        document.getElementById('empForm').reset();
+        document.getElementById('empMinHrs').value = 0;
+        document.getElementById('empMaxHrs').value = 40;
+        draftMustShifts = [];
+        renderDraftMustShifts();
+        renderEmpAvailInputs(makeDefaultAvail());
+      }
+
+      // ---------- SETTINGS RENDERING ----------
+      function renderDailyStaffing() {
+        const body = document.getElementById('dailyStaffingBody');
+        body.innerHTML = DAYS.map(function (day, d) {
+          const cfg = state.dailyStaffing[d] || makeDefaultDayConfig(d);
+          const dayType = cfg.dayType || 'Normal';
+          return (
+            '<tr>' +
+            '<td class="py-2.5 px-2 font-bold text-slate-900">' + day + '</td>' +
+            '<td class="py-2.5 px-2"><select data-staff-day="' + d + '" data-staff-type="dayType" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">' +
+            Object.keys(DAY_TYPES).map(function (t) {
+              return '<option value="' + t + '"' + (dayType === t ? ' selected' : '') + '>' + t + '</option>';
+            }).join('') +
+            '</select></td>' +
+            '<td class="py-2.5 px-2"><div class="flex items-center gap-1">' +
+            '<input data-staff-day="' + d + '" data-staff-type="openTime" type="time" value="' + escapeHtml(cfg.openTime) + '" class="px-1.5 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold" />' +
+            '<span class="text-slate-400">–</span>' +
+            '<input data-staff-day="' + d + '" data-staff-type="closeTime" type="time" value="' + escapeHtml(cfg.closeTime) + '" class="px-1.5 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold" />' +
+            '</div></td>' +
+            '<td class="py-2.5 px-2 text-center"><input data-staff-day="' + d + '" data-staff-type="minOpen" type="number" min="1" max="10" value="' + cfg.minOpen + '" class="w-12 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-bold text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" /></td>' +
+            '<td class="py-2.5 px-2 text-center"><input data-staff-day="' + d + '" data-staff-type="minClose" type="number" min="1" max="10" value="' + cfg.minClose + '" class="w-12 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-bold text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" /></td>' +
+            '<td class="py-2.5 px-2"><div class="flex items-center gap-1">' +
+            '<input data-staff-day="' + d + '" data-staff-type="peakStart" type="time" value="' + escapeHtml(cfg.peakStart || '14:00') + '" class="px-1.5 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold" />' +
+            '<span class="text-slate-400">–</span>' +
+            '<input data-staff-day="' + d + '" data-staff-type="peakEnd" type="time" value="' + escapeHtml(cfg.peakEnd || '19:00') + '" class="px-1.5 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold" />' +
+            '</div></td>' +
+            '<td class="py-2.5 px-2 text-center"><input data-staff-day="' + d + '" data-staff-type="minPeak" type="number" min="0" max="10" value="' + (cfg.minPeak || 0) + '" class="w-12 px-1.5 py-1 rounded-lg border border-slate-300 text-center font-bold text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" title="0 = disabled" /></td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      // ---------- CELL EDIT MODAL ----------
+      function openCellModal(empId, dayIdx) {
+        const emp = state.employees.find(function (e) { return e.id === empId; });
+        if (!emp) return;
+        ensureEmpSchedule(empId);
+        const cell = state.schedule[empId][dayIdx] || { status: 'OFF', start: '', end: '', note: '' };
+        const hrs = getStoreHours(dayIdx);
+
+        activeModal = { empId: empId, dayIdx: dayIdx, status: cell.status || 'OFF' };
+        document.getElementById('modalTitle').textContent = 'Edit ' + emp.name + ' — ' + DAYS[dayIdx];
+        document.getElementById('modalSubtitle').textContent = 'Store Hours: ' + format12(hrs.open) + ' – ' + format12(hrs.close);
+        document.getElementById('modalStart').value = cell.start || hrs.open;
+        document.getElementById('modalEnd').value = cell.end || minsToTime(Math.min(timeToMins(hrs.close), timeToMins(hrs.open) + 8 * 60));
+        document.getElementById('modalNote').value = cell.note || '';
+
+        updateModalStatusUI();
+        updateModalCalcPreview();
+
+        const modal = document.getElementById('cellModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeCellModal() {
+        const modal = document.getElementById('cellModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function updateModalStatusUI() {
+        document.querySelectorAll('.status-btn').forEach(function (btn) {
+          const active = btn.dataset.status === activeModal.status;
+          btn.className = 'status-btn py-2 rounded-xl border text-xs font-bold cursor-pointer transition ' +
+            (active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50');
+        });
+        document.getElementById('modalTimeFields').classList.toggle('hidden', activeModal.status !== 'SHIFT');
+      }
+
+      function updateModalCalcPreview() {
+        const s = document.getElementById('modalStart').value;
+        const e = document.getElementById('modalEnd').value;
+        const stats = calcShift(s, e);
+        document.getElementById('modalCalcPreview').innerHTML =
+          '<span class="text-slate-600">Net Paid Hours ' + (stats.breakMin > 0 ? '<span class="text-cyan-700 font-semibold">(−30m break)</span>' : '') + ':</span>' +
+          '<span class="font-extrabold text-slate-900">' + stats.net.toFixed(2) + ' hrs</span>';
+      }
+
+      // ---------- COPY SUMMARY (iFrame-safe) ----------
+      function copyTextSafe(text, successMsg, failMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast(failMsg, 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function copySummary() {
+        const lines = [
+          'SHOWCASE WEEKLY SCHEDULE',
+          'Store Hours: Mon–Sat 9:45 AM–10:15 PM | Sun 9:45 AM–7:15 PM',
+          '----------------------------------------'
+        ];
+        state.employees.forEach(function (emp) {
+          ensureEmpSchedule(emp.id);
+          let empTotal = 0;
+          const dayParts = DAYS.map(function (day, d) {
+            const c = state.schedule[emp.id][d];
+            if (c.status === 'SHIFT' && c.start && c.end) {
+              const stats = calcShift(c.start, c.end);
+              empTotal += stats.net;
+              return day + ': ' + format12(c.start) + '–' + format12(c.end) + ' (' + stats.net.toFixed(2) + 'h)';
+            }
+            if (c.status === 'RO' || c.status === 'NA') return day + ': ' + c.status;
+            return null;
+          }).filter(Boolean);
+          lines.push(emp.name + (emp.empCode ? ' (' + emp.empCode + ')' : '') + ' [' + empTotal.toFixed(2) + 'h]: ' + (dayParts.length ? dayParts.join(' | ') : 'OFF all week'));
+        });
+        copyTextSafe(lines.join('\n'), 'Schedule summary copied to clipboard', 'Could not copy summary');
+      }
+
+      // ---------- EXPORT FOR GOOGLE SHEETS (TSV / CSV) ----------
+      function buildExportRows(layout) {
+        const rows = [];
+        if (layout === 'compact') {
+          const header = ['Name', 'Employee ID', 'Role/Salary'];
+          DAYS.forEach(function (d) {
+            header.push(d + ' Start-End', d + ' Paid', d + ' Break');
+          });
+          header.push('Total Paid Hrs', 'Total Break Min');
+          rows.push(header);
+
+          state.employees.forEach(function (emp) {
+            ensureEmpSchedule(emp.id);
+            let totalPaid = 0;
+            let totalBreak = 0;
+            const row = [emp.name, emp.empCode || '', emp.role === 'Salary' ? 'Salary' : 'Hourly'];
+            DAYS.forEach(function (_, d) {
+              const c = state.schedule[emp.id][d];
+              if (c.status === 'SHIFT' && c.start && c.end) {
+                const stats = calcShift(c.start, c.end);
+                totalPaid += stats.net;
+                totalBreak += stats.breakMin;
+                row.push(format12(c.start) + ' - ' + format12(c.end), stats.net.toFixed(2), stats.breakMin > 0 ? String(stats.breakMin) : '0');
+              } else if (c.status === 'RO' || c.status === 'NA') {
+                row.push(c.status, '0.00', '0');
+              } else {
+                row.push('OFF', '0.00', '0');
+              }
+            });
+            row.push(totalPaid.toFixed(2), String(totalBreak));
+            rows.push(row);
+          });
+        } else {
+          const header = ['Employee', 'Employee ID', 'Row Type'];
+          DAYS.forEach(function (d) {
+            header.push(d + ' Start', d + ' End');
+          });
+          header.push('Sched Hours', 'Break Min');
+          rows.push(header);
+
+          state.employees.forEach(function (emp) {
+            ensureEmpSchedule(emp.id);
+            let totalPaid = 0;
+            let totalBreak = 0;
+
+            const timesRow = [emp.name, emp.empCode || '', emp.role === 'Salary' ? 'In/Out (Salary)' : 'In/Out'];
+            const hrsRow = ['', '', 'Paid Hours'];
+            const notesRow = ['', '', 'Notes/Breaks'];
+
+            DAYS.forEach(function (_, d) {
+              const c = state.schedule[emp.id][d];
+              if (c.status === 'SHIFT' && c.start && c.end) {
+                const stats = calcShift(c.start, c.end);
+                totalPaid += stats.net;
+                totalBreak += stats.breakMin;
+                timesRow.push(format12(c.start), format12(c.end));
+                hrsRow.push(stats.net.toFixed(2), '0.00');
+                notesRow.push(c.note || '', stats.breakMin > 0 ? String(stats.breakMin) : 'x');
+              } else if (c.status === 'RO' || c.status === 'NA') {
+                timesRow.push('', '');
+                hrsRow.push('', '');
+                notesRow.push(c.status, '');
+              } else {
+                timesRow.push('', '');
+                hrsRow.push('', '');
+                notesRow.push(c.note || '', 'x');
+              }
+            });
+
+            timesRow.push('', '');
+            hrsRow.push(totalPaid.toFixed(2), '');
+            notesRow.push('', String(totalBreak));
+
+            rows.push(timesRow, hrsRow, notesRow);
+          });
+        }
+        return rows;
+      }
+
+      function renderExportPreview() {
+        const rows = buildExportRows(currentExportLayout);
+        const table = document.getElementById('exportPreviewTable');
+        const desc = document.getElementById('exportLayoutDesc');
+        const meta = document.getElementById('exportPreviewMeta');
+
+        if (currentExportLayout === 'compact') {
+          desc.innerHTML = '<strong>Compact Grid:</strong> One row per employee with Name, Role, daily Start–End, Paid Hours, and Break Minutes, plus weekly totals.';
+        } else {
+          desc.innerHTML = '<strong>Company Payroll Layout:</strong> Matches the multi-row payroll sheet (In/Out times row, Paid Hours row, Notes/Breaks row with <code>30</code>, <code>RO</code>, <code>NA</code>, <code>x</code>).';
+        }
+
+        meta.textContent = rows.length + ' rows × ' + (rows[0] ? rows[0].length : 0) + ' columns';
+
+        const header = rows[0];
+        const bodyRows = rows.slice(1);
+        table.innerHTML =
+          '<thead class="bg-slate-100 sticky top-0 z-10 border-b border-slate-200"><tr>' +
+          header.map(function (h) {
+            return '<th class="px-2.5 py-2 font-bold text-slate-700 whitespace-nowrap border-r border-slate-200">' + escapeHtml(h) + '</th>';
+          }).join('') +
+          '</tr></thead><tbody class="divide-y divide-slate-200 bg-white">' +
+          bodyRows.map(function (r, rIdx) {
+            return '<tr class="' + (rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50') + '">' +
+              r.map(function (cell) {
+                return '<td class="px-2.5 py-1.5 whitespace-nowrap border-r border-slate-100 text-slate-700">' + escapeHtml(cell) + '</td>';
+              }).join('') +
+              '</tr>';
+          }).join('') +
+          '</tbody>';
+      }
+
+      function copyTSVExport() {
+        const rows = buildExportRows(currentExportLayout);
+        const tsv = rows.map(function (r) {
+          return r.map(function (c) { return String(c).replace(/\t|\r|\n/g, ' '); }).join('\t');
+        }).join('\n');
+        copyTextSafe(tsv, 'TSV copied! Press Ctrl+V / Cmd+V in Google Sheets', 'Could not copy TSV');
+      }
+
+      function downloadCSVExport() {
+        const rows = buildExportRows(currentExportLayout);
+        const csv = rows.map(function (r) {
+          return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+        }).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'showcase_schedule_' + currentExportLayout + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('CSV file downloaded');
+      }
+
+      function openExportModal() {
+        renderExportPreview();
+        const modal = document.getElementById('exportModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeExportModal() {
+        const modal = document.getElementById('exportModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // ---------- EVENT DELEGATION & INITIALIZATION ----------
+      function bindEvents() {
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const target = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(function (b) {
+              const active = b.dataset.tab === target;
+              b.className = 'tab-btn px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ' +
+                (active ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900');
+            });
+            document.getElementById('tab-grid').classList.toggle('hidden', target !== 'grid');
+            document.getElementById('tab-team').classList.toggle('hidden', target !== 'team');
+            document.getElementById('tab-settings').classList.toggle('hidden', target !== 'settings');
+          });
+        });
+
+        // Header actions
+        document.getElementById('targetHoursInput').addEventListener('change', function (e) {
+          state.targetHours = Math.max(0, Number(e.target.value) || 0);
+          saveState();
+          renderSchedule();
+        });
+        document.getElementById('btnAutoGenerate').addEventListener('click', function () {
+          autoGenerateSchedule(true);
+        });
+        document.getElementById('btnExportSheets').addEventListener('click', openExportModal);
+        document.getElementById('btnCopySummary').addEventListener('click', copySummary);
+        document.getElementById('btnPrint').addEventListener('click', function () {
+          window.print();
+        });
+
+        // Schedule Grid cell click (event delegation)
+        document.getElementById('scheduleBody').addEventListener('click', function (e) {
+          const td = e.target.closest('.sched-cell');
+          if (!td) return;
+          openCellModal(td.dataset.emp, Number(td.dataset.day));
+        });
+
+        // Clear Shifts
+        document.getElementById('btnClearSchedule').addEventListener('click', function () {
+          state.employees.forEach(function (emp) {
+            state.schedule[emp.id] = DAYS.map(function (_, d) {
+              const av = (emp.avail && emp.avail[d]) || 'OPEN';
+              return { status: (av === 'RO' || av === 'NA') ? av : 'OFF', start: '', end: '', note: '' };
+            });
+          });
+          saveState();
+          renderSchedule();
+          showToast('Schedule shifts cleared');
+        });
+
+        // Team Setup: Reset Demo Data
+        document.getElementById('btnLoadSample').addEventListener('click', function () {
+          loadSampleData(true);
+        });
+
+        // Team Setup: Must Shifts add/change/remove (delegated)
+        document.getElementById('btnAddMustShift').addEventListener('click', function () {
+          draftMustShifts.push({ dayIdx: 0, start: '09:45', end: '17:45' });
+          renderDraftMustShifts();
+        });
+        document.getElementById('mustShiftsList').addEventListener('change', function (e) {
+          const el = e.target.closest('[data-ms-field]');
+          if (!el) return;
+          const idx = Number(el.dataset.msIdx);
+          const field = el.dataset.msField;
+          if (draftMustShifts[idx]) {
+            draftMustShifts[idx][field] = field === 'dayIdx' ? Number(el.value) : el.value;
+          }
+        });
+        document.getElementById('mustShiftsList').addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-ms-del]');
+          if (!btn) return;
+          draftMustShifts.splice(Number(btn.dataset.msDel), 1);
+          renderDraftMustShifts();
+        });
+
+        // Team Setup: Roster edit/delete (delegated)
+        document.getElementById('teamList').addEventListener('click', function (e) {
+          const editBtn = e.target.closest('[data-edit-emp]');
+          if (editBtn) {
+            startEditEmp(editBtn.dataset.editEmp);
+            return;
+          }
+          const delBtn = e.target.closest('[data-del-emp]');
+          if (delBtn) {
+            const id = delBtn.dataset.delEmp;
+            state.employees = state.employees.filter(function (emp) { return emp.id !== id; });
+            delete state.schedule[id];
+            if (editingEmpId === id) resetEmpForm();
+            saveState();
+            renderAll();
+            showToast('Team member removed');
+          }
+        });
+
+        // Team Setup: Employee form submit
+        document.getElementById('empForm').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const name = document.getElementById('empName').value.trim();
+          if (!name) return;
+          const avail = DAYS.map(function (_, d) {
+            const el = document.querySelector('[data-avail-day="' + d + '"]');
+            return el ? el.value : 'OPEN';
+          });
+          const empData = {
+            id: editingEmpId || ('e_' + Date.now()),
+            empCode: document.getElementById('empCode').value.trim(),
+            name: name,
+            role: document.getElementById('empRole').value,
+            minHrs: Number(document.getElementById('empMinHrs').value) || 0,
+            maxHrs: Number(document.getElementById('empMaxHrs').value) || 40,
+            keyholder: document.getElementById('empKeyholder').checked,
+            cashier: document.getElementById('empCashier').checked,
+            mustShifts: draftMustShifts.map(function (ms) {
+              return { dayIdx: Number(ms.dayIdx), start: ms.start, end: ms.end };
+            }),
+            avail: avail
+          };
+
+          if (editingEmpId) {
+            const idx = state.employees.findIndex(function (emp) { return emp.id === editingEmpId; });
+            if (idx !== -1) state.employees[idx] = empData;
+            showToast(name + ' updated');
+          } else {
+            state.employees.push(empData);
+            ensureEmpSchedule(empData.id);
+            showToast(name + ' added to team');
+          }
+
+          resetEmpForm();
+          saveState();
+          renderAll();
+        });
+        document.getElementById('btnCancelEdit').addEventListener('click', resetEmpForm);
+
+        // Settings: Per-day table change (delegated)
+        document.getElementById('dailyStaffingBody').addEventListener('change', function (e) {
+          const inp = e.target.closest('[data-staff-day]');
+          if (!inp) return;
+          const d = Number(inp.dataset.staffDay);
+          const type = inp.dataset.staffType;
+          if (type === 'minOpen' || type === 'minClose') {
+            state.dailyStaffing[d][type] = Math.max(1, Number(inp.value) || 1);
+          } else if (type === 'minPeak') {
+            state.dailyStaffing[d][type] = Math.max(0, Number(inp.value) || 0);
+          } else {
+            state.dailyStaffing[d][type] = inp.value;
+          }
+          saveState();
+          renderSchedule();
+        });
+        document.getElementById('btnResetStoreHours').addEventListener('click', function () {
+          state.dailyStaffing = state.dailyStaffing.map(function (cfg, d) {
+            const def = getDefaultStoreHours(d);
+            return Object.assign({}, cfg, { openTime: def.open, closeTime: def.close });
+          });
+          saveState();
+          renderDailyStaffing();
+          renderSchedule();
+          showToast('Store hours reset to default');
+        });
+
+        // Cell Edit Modal
+        document.getElementById('btnCloseModal').addEventListener('click', closeCellModal);
+        document.getElementById('btnCancelModal').addEventListener('click', closeCellModal);
+        document.querySelectorAll('.status-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeModal.status = btn.dataset.status;
+            updateModalStatusUI();
+          });
+        });
+        document.getElementById('modalStart').addEventListener('input', updateModalCalcPreview);
+        document.getElementById('modalEnd').addEventListener('input', updateModalCalcPreview);
+        document.getElementById('btnSaveModal').addEventListener('click', function () {
+          const empId = activeModal.empId;
+          const dayIdx = activeModal.dayIdx;
+          const status = activeModal.status;
+          ensureEmpSchedule(empId);
+          state.schedule[empId][dayIdx] = {
+            status: status,
+            start: status === 'SHIFT' ? document.getElementById('modalStart').value : '',
+            end: status === 'SHIFT' ? document.getElementById('modalEnd').value : '',
+            note: document.getElementById('modalNote').value.trim()
+          };
+          saveState();
+          renderSchedule();
+          closeCellModal();
+          showToast('Shift updated');
+        });
+
+        // Export Modal
+        document.getElementById('btnCloseExportModal').addEventListener('click', closeExportModal);
+        document.querySelectorAll('.export-layout-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            currentExportLayout = btn.dataset.layout;
+            document.querySelectorAll('.export-layout-btn').forEach(function (b) {
+              const active = b.dataset.layout === currentExportLayout;
+              b.className = 'export-layout-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ' +
+                (active ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600 hover:text-slate-900');
+            });
+            renderExportPreview();
+          });
+        });
+        document.getElementById('btnCopyTSV').addEventListener('click', copyTSVExport);
+        document.getElementById('btnDownloadCSV').addEventListener('click', downloadCSVExport);
+      }
+
+      // Run immediately if DOM is ready, otherwise wait for DOMContentLoaded
+      function init() {
+        renderEmpAvailInputs(makeDefaultAvail());
+        renderDraftMustShifts();
+        bindEvents();
+
+        if (!loadState()) {
+          loadSampleData(false);
+        } else {
+          document.getElementById('targetHoursInput').value = state.targetHours;
+          renderAll();
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
